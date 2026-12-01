@@ -1,0 +1,50 @@
+name: Validate OTA release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir release
+          test -s release/keypet.bin
+          test -s release/manifest.json
+      - name: Validate manifest and binary
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path("release")
+          image = root / "keypet.bin"
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          required = ["schema", "project", "version", "board", "chip", "asset", "url", "size", "sha256"]
+          missing = [k for k in required if k not in manifest]
+          if missing:
+              raise SystemExit(f"manifest missing fields: {missing}")
+          if manifest["chip"] != "esp32s3":
+              raise SystemExit("wrong chip")
+          if manifest["asset"] != "keypet.bin":
+              raise SystemExit("unexpected asset name")
+          size = image.stat().st_size
+          digest = hashlib.sha256(image.read_bytes()).hexdigest()
+          if size <= 0 or size > 4 * 1024 * 1024:
+              raise SystemExit(f"invalid OTA image size: {size}")
+          if manifest["size"] != size:
+              raise SystemExit(f"size mismatch: manifest={manifest['size']} actual={size}")
+          if manifest["sha256"].lower() != digest:
+              raise SystemExit("SHA-256 mismatch")
+          if not manifest["url"].startswith("https://"):
+              raise SystemExit("manifest URL must use HTTPS")
+          print(f"Validated {manifest['version']} ({size} bytes, sha256 {digest})")
+          PY
