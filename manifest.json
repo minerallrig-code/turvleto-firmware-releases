@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "project": "turvleto-ai-assistant",
+  "version": "0.0.0",
+  "build": 0,
+  "board": "waveshare_esp32_s3_touch_amoled_1_75c",
+  "chip": "esp32s3",
+  "partition": "ota",
+  "asset": "keypet.bin",
+  "url": "",
+  "size": 0,
+  "sha256": "",
+  "min_version": "0.0.0",
+  "release_notes": "No OTA-capable firmware release has been published yet."
+}
